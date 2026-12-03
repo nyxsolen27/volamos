@@ -38,9 +38,105 @@ button { font: inherit; color: inherit; border: 0; background: none; text-align:
 .day.vuelta::before { right: 50%; }
 .day.ida .n, .day.vuelta .n, .day.sel .n { background: #0e6a72; color: #fff; }
 
-.chart { margin-top: 1.4rem; background: #fff; border-radius: 3.2rem; padding: 1.8rem 1.4rem 1.6rem 0.6rem; }
-.heads, .plot { display: grid; grid-template-columns: 8.8rem repeat(4, 1fr); gap: 1rem; }
+.chart {
+  margin-top: 1.4rem;
+  background: #fff;
+  border-radius: 3.2rem;
+  padding: 1.8rem 1.4rem 1.6rem 0.6rem;
+  display: grid;
+  grid-template-columns: 8.8rem minmax(0, 1fr);
+  grid-template-rows: auto 82rem;
+  column-gap: 1rem;
+}
+.axis-fixed {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  display: grid;
+  grid-template-rows: subgrid;
+  background: #fff;
+  position: relative;
+  z-index: 2;
+}
+.chart-scroll {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: grid;
+  grid-template-rows: subgrid;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  container-type: inline-size;
+  scrollbar-width: none;
+  min-width: 0;
+}
+.chart-scroll::-webkit-scrollbar { display: none; }
+.cols {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: 1 / span 2;
+  width: max-content;
+  min-width: 100%;
+  height: 100%;
+}
+.heads, .plot {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: var(--colw, 16rem);
+  gap: 1rem;
+  --colw: calc((100cqw - 3rem) / 4);
+}
 .heads { padding-bottom: 1.2rem; }
+.colhead, .lane { scroll-snap-align: start; }
+.lane { overflow: hidden; }
+.plot { position: relative; height: 82rem; min-width: calc(100cqw - 8.8rem - 1rem); }
+.chart-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 2rem 3rem;
+  font-size: 2.8rem;
+  font-weight: 600;
+  color: #6e675e;
+  pointer-events: none;
+}
+.buscar {
+  display: block;
+  width: 100%;
+  margin-top: 1.2rem;
+  background: #1c1c1e;
+  color: #fff;
+  border-radius: 2rem;
+  padding: 1.5rem 1.2rem;
+  text-align: center;
+  font-size: 3rem;
+  font-weight: 700;
+  font-variation-settings: "opsz" 30;
+}
+.buscar:active { opacity: .85; }
+
+/* Portada */
+.s0 .content.home {
+  min-height: 100vh;
+  padding: 10rem 4.8rem 4rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.home-logo { width: 78%; height: auto; display: block; }
+.s0 h1 {
+  margin-top: 7rem;
+  font-size: 5.2rem;
+  font-weight: 740;
+  letter-spacing: -0.12rem;
+  line-height: 1.08;
+  text-align: center;
+  font-variation-settings: "opsz" 32;
+}
+.s0 .choices { margin-top: 4.2rem; width: 100%; display: flex; flex-direction: column; gap: 1.8rem; }
 .colhead { text-align: center; }
 .colhead .dep { font-size: 3rem; font-weight: 760; letter-spacing: -0.06rem; font-variation-settings: "opsz" 30; }
 .colhead .arr { font-size: 2.2rem; font-weight: 600; color: #5e584f; margin-top: 0.1rem; font-variation-settings: "opsz" 22; }
@@ -48,7 +144,7 @@ button { font: inherit; color: inherit; border: 0; background: none; text-align:
 .dot.g { background: #2f9e62; } .dot.a { background: #d3922a; }
 .seats { font-size: 2rem; font-weight: 650; color: #0b6570; margin-top: 0.2rem; font-variation-settings: "opsz" 20; }
 .plot { height: 82rem; position: relative; }
-.axis { position: relative; }
+.axis { position: sticky; left: 0; z-index: 3; background: #fff; }
 .tick { position: absolute; right: 0.8rem; transform: translateY(-50%); font-size: 2.4rem; font-weight: 650; color: #8a8175; font-variant-numeric: tabular-nums; font-variation-settings: "opsz" 24; }
 .lane { position: relative; background: #f4f1ea; border-radius: 2.2rem; }
 .gridline { position: absolute; left: 0; right: 0; height: 0.2rem; background: rgba(120, 108, 90, 0.13); }
@@ -97,3 +193,20 @@ button { font: inherit; color: inherit; border: 0; background: none; text-align:
 .copy { width: 100%; margin-top: 2.8rem; background: #1c1c1e; color: #fff; border-radius: 2.8rem; padding: 3.4rem 3.6rem; display: flex; align-items: center; justify-content: center; gap: 1.8rem; font-size: 3.8rem; font-weight: 720; font-variation-settings: "opsz" 32; }
 .copy svg { width: 4.4rem; height: 4.4rem; }
 .hint { margin-top: 1.8rem; text-align: center; font-size: 2.8rem; color: #6e675e; font-weight: 550; font-variation-settings: "opsz" 28; }
+
+.despegue {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: #f6f4ef;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.despegue[hidden] { display: none; }
+
+.despegue object {
+  width: 78vw;
+  height: 76vw;
+  pointer-events: none;
+}

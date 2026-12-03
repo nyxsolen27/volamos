@@ -1,4 +1,4 @@
-const CACHE = 'volamos-v2';
+const CACHE = 'volamos-v5';
 const FILES = [
   './',
   './index.html',
@@ -9,6 +9,9 @@ const FILES = [
   './logos/helity-white.png',
   './logos/iberia-white.png',
   './logos/aireuropa-white.png',
+  './logos/robot-fuad-studio.svg',
+  './horarios-aena.json',
+  './animacion/cohete-despegue.svg',
 ];
 
 self.addEventListener('install', (event) => {
