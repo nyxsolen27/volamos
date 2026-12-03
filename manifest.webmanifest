@@ -1,0 +1,11 @@
+{
+  "name": "¿Volamos 🚀?",
+  "short_name": "¿Volamos 🚀?",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f6f4ef",
+  "theme_color": "#f6f4ef"
+}

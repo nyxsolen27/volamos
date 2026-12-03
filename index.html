@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="¿Volamos 🚀?">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f6f4ef">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" href="data:,">
+<link rel="manifest" href="manifest.webmanifest">
+<!-- apple-touch-icon: pendiente, no hay diseño de icono aprobado -->
+<link rel="stylesheet" href="styles.css">
+<title>¿Volamos 🚀?</title>
+</head>
+<body>
+<main id="app">
+  <section class="screen s1" id="s1"></section>
+  <section class="screen s2" id="s2" hidden></section>
+  <section class="screen s3" id="s3" hidden></section>
+</main>
+<script src="app.js"></script>
+<script>
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js');
+}
+</script>
+</body>
+</html>
