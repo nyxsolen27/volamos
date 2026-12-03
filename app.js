@@ -20,7 +20,43 @@ const DESTINATARIOS = {
   nuzha: { nombre: 'Nuzha', canal: 'Teams' },
 };
 
-const estado = { viaje: 'ida-vuelta', combo: 1, clase: 0, cond: 0, quien: 'raquel' };
+const DIAS_SEMANA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const estado = {
+  viaje: 'ida-vuelta', combo: 1, clase: 0, cond: 0, quien: 'raquel',
+  vista: { y: 2026, m: 11 },
+  ida: '2026-12-08',
+  vuelta: '2026-12-10',
+};
+
+function isoDe(y, m, d) {
+  return `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+function fechaDe(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+function etiquetaFecha(iso) {
+  const dt = fechaDe(iso);
+  return `${DIAS_SEMANA[dt.getDay()]} ${dt.getDate()}`;
+}
+function elegirFecha(iso) {
+  if (estado.viaje === 'ida') {
+    estado.ida = iso;
+    return;
+  }
+  if (!estado.vuelta) {
+    if (iso > estado.ida) estado.vuelta = iso;
+    else if (iso < estado.ida) estado.ida = iso;
+    return;
+  }
+  estado.ida = iso;
+  estado.vuelta = null;
+}
+function moverMes(delta) {
+  const dt = new Date(estado.vista.y, estado.vista.m + delta, 1);
+  estado.vista = { y: dt.getFullYear(), m: dt.getMonth() };
+}
 
 const $ = (id) => document.getElementById(id);
 const min = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
@@ -36,23 +72,42 @@ function barra(clase, top, alto, contenido) {
 function logo(k) { return `<img src="${TRAMOS[k].logo}" alt="${TRAMOS[k].nombre}">`; }
 
 /* ---------- Pantalla 1 ---------- */
-function dia(n, cls = '', tag = '') {
-  return `<div class="day ${cls}"><span class="n">${n}</span>${tag ? `<span class="tag">${tag}</span>` : ''}</div>`;
+function dia(n, cls = '', tag = '', iso = '') {
+  const fecha = iso ? ` role="button" tabindex="0" data-fecha="${iso}"` : '';
+  return `<div class="day ${cls}"${fecha}><span class="n">${n}</span>${tag ? `<span class="tag">${tag}</span>` : ''}</div>`;
 }
 function calendario() {
-  const ida = estado.viaje === 'ida-vuelta';
-  const celdas = ['<div class="day"></div>']; // 1 de diciembre de 2026 cae en martes
-  for (let n = 1; n <= 31; n++) {
-    if (n === 8) celdas.push(dia(8, ida ? 'ida' : 'sel', 'Ida'));
-    else if (n === 9 && ida) celdas.push(dia(9, 'range'));
-    else if (n === 10 && ida) celdas.push(dia(10, 'vuelta', 'Vuelta'));
-    else celdas.push(dia(n));
+  const redondo = estado.viaje === 'ida-vuelta';
+  const { y, m } = estado.vista;
+  const offset = (new Date(y, m, 1).getDay() + 6) % 7; // lunes = 0
+  const diasMes = new Date(y, m + 1, 0).getDate();
+  const celdas = [];
+  for (let i = 0; i < offset; i++) celdas.push('<div class="day"></div>');
+  for (let n = 1; n <= diasMes; n++) {
+    const iso = isoDe(y, m, n);
+    let cls = '';
+    let tag = '';
+    const esIda = iso === estado.ida;
+    const esVuelta = redondo && !!estado.vuelta && iso === estado.vuelta;
+    const enRango = redondo && !!estado.vuelta && iso > estado.ida && iso < estado.vuelta;
+    if (esIda) {
+      cls = redondo && estado.vuelta ? 'ida' : 'sel';
+      tag = 'Ida';
+    } else if (esVuelta) {
+      cls = 'vuelta';
+      tag = 'Vuelta';
+    } else if (enRango) {
+      cls = 'range';
+    }
+    celdas.push(dia(n, cls, tag, iso));
   }
-  while (celdas.length < 35) celdas.push('<div class="day"></div>');
+  while (celdas.length % 7 !== 0) celdas.push('<div class="day"></div>');
   let semanas = '';
-  for (let i = 0; i < 35; i += 7) semanas += `<div class="week">${celdas.slice(i, i + 7).join('')}</div>`;
+  for (let i = 0; i < celdas.length; i += 7) semanas += `<div class="week">${celdas.slice(i, i + 7).join('')}</div>`;
+  const mes = MESES[m];
+  const tituloMes = `${mes[0].toUpperCase()}${mes.slice(1)} ${y}`;
   return `<div class="cal">
-    <div class="calhead"><span class="chev">‹</span><span class="month">Diciembre 2026</span><span class="chev">›</span></div>
+    <div class="calhead"><span class="chev" role="button" tabindex="0" data-mes="-1">‹</span><span class="month">${tituloMes}</span><span class="chev" role="button" tabindex="0" data-mes="1">›</span></div>
     <div class="dow">${[...'LMXJVSD'].map((d) => `<span>${d}</span>`).join('')}</div>${semanas}</div>`;
 }
 function grafico() {
@@ -83,7 +138,7 @@ function pantalla1() {
       <button data-viaje="ida" class="${ida ? '' : 'on'}">Solo ida</button>
       <button data-viaje="ida-vuelta" class="${ida ? 'on' : ''}">Ida y vuelta</button></div>
     ${calendario()}
-    <div class="seg dir"><button class="on">Ida · martes 8</button>${ida ? '<button data-vuelta>Vuelta · jueves 10</button>' : ''}</div>
+    <div class="seg dir"><button class="on">Ida · ${etiquetaFecha(estado.ida)}</button>${ida ? `<button data-vuelta>${estado.vuelta ? `Vuelta · ${etiquetaFecha(estado.vuelta)}` : 'Vuelta'}</button>` : ''}</div>
     <div class="legend">${LEYENDA.map(([k, n]) => `<span><i class="sw ${k}"></i>${n}</span>`).join('')}</div>
     ${grafico()}
     <div class="foot">${PIE}</div></div>`;
@@ -100,7 +155,7 @@ function pantalla2() {
   const seg = (opts, sel, attr) => `<div class="seg">${opts.map((o, i) => `<button data-${attr}="${i}" class="${i === sel ? 'on' : ''}">${o}</button>`).join('')}</div>`;
   $('s2').innerHTML = `<div class="content">
     <button class="back" data-ir="1">‹ Volver a las combinaciones</button>
-    <div class="kicker">Opción elegida · ida martes 8</div>
+    <div class="kicker">Opción elegida · ida ${etiquetaFecha(estado.ida)}</div>
     <h1>${c.sale} → ${c.llega} Madrid</h1>
     <div class="summary"><div class="stack">${stack}</div>
       <div class="info"><h2>Ida</h2>
@@ -125,7 +180,7 @@ function mensaje() {
   const c = COMBOS[estado.combo];
   const q = DESTINATARIOS[estado.quien];
   return [`Hola ${q.nombre},`, '', '¿Me pides este billete, por favor?', '',
-    'Ida · martes 8', `Ceuta ${c.sale} · Helity`, `Málaga · espera ${c.espera} min`,
+    `Ida · ${etiquetaFecha(estado.ida)}`, `Ceuta ${c.sale} · Helity`, `Málaga · espera ${c.espera} min`,
     `Madrid ${c.llega} · ${TRAMOS[c.vuelo].nombre}`, '',
     CLASES[estado.clase], CONDICIONES[estado.cond], '', 'Gracias'].join('\n');
 }
@@ -168,6 +223,8 @@ document.addEventListener('click', (e) => {
   const el = (s) => e.target.closest(s);
   let x;
   if ((x = el('.pick'))) { estado.combo = +x.dataset.i; ir(2); }
+  else if ((x = el('[data-fecha]'))) { elegirFecha(x.dataset.fecha); ir(1); }
+  else if ((x = el('[data-mes]'))) { moverMes(+x.dataset.mes); ir(1); }
   else if ((x = el('[data-viaje]'))) { estado.viaje = x.dataset.viaje; ir(1); }
   else if ((x = el('[data-ir]'))) ir(+x.dataset.ir);
   else if ((x = el('[data-clase]'))) { estado.clase = +x.dataset.clase; ir(2); }
@@ -177,7 +234,7 @@ document.addEventListener('click', (e) => {
   // «Vuelta · jueves 10» y «Solo guardar esta opción»: sin contenido aprobado, no hacen nada.
 });
 document.addEventListener('keydown', (e) => {
-  const x = e.target.closest && e.target.closest('.pick');
+  const x = e.target.closest && e.target.closest('.pick, [data-fecha], [data-mes]');
   if (x && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); x.click(); }
 });
 
