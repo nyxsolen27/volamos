@@ -1,4 +1,4 @@
-// «¿Volamos 🚀?» · inicio + consulta. Helity en directo; Iberia y Air Europa del horario AENA guardado.
+// «¿Volamos 🚀?» · inicio + consulta. Helity en directo al buscar; Iberia y Air Europa en directo al buscar.
 const TRAMOS = {
   heli:   { nombre: 'Helity',     logo: 'logos/helity-white.png' },
   iberia: { nombre: 'Iberia',     logo: 'logos/iberia-white.png' },
@@ -14,6 +14,7 @@ const DESTINATARIOS = {
 const MIN_IDA = 15;     // espera mínima en Málaga, ida
 const MIN_VUELTA = 20;  // Fuad: en la vuelta bastan 20 minutos
 const HELITY_URL = 'https://helity.es/admin/index.php?r=booking%2Fflights';
+const AEROLINEAS_URL = 'https://volamos-vuelos.worker.beacon.host/';
 
 const DIAS_SEMANA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -194,6 +195,15 @@ function combinarVuelta(helis, vuelos) {
   return combos;
 }
 
+async function buscarAerolineas(fecha, sentido) {
+  const url = `${AEROLINEAS_URL}?fecha=${encodeURIComponent(fecha)}&sentido=${encodeURIComponent(sentido)}`;
+  const res = await fetch(url, { cache: 'no-store' });
+  if (!res.ok) throw new Error('aerolineas');
+  const data = await res.json();
+  if (!data || !Array.isArray(data.vuelos)) throw new Error('aerolineas');
+  return data.vuelos.filter((v) => v && v.sale && v.llega && (v.cia === 'iberia' || v.cia === 'europa'));
+}
+
 async function buscar() {
   const sentido = estado.tramo;
   const fecha = fechaActiva();
@@ -205,18 +215,17 @@ async function buscar() {
   estado.buscando = true;
   ir(1);
   try {
-    const [helis, horarios] = await Promise.all([buscarHelity(fecha, sentido), cargarHorarios()]);
-    const tabla = sentido === 'ida' ? horarios.agp_mad : horarios.mad_agp;
-    const vuelos = (tabla && tabla[fecha]) || null;
+    const [helis, vuelos] = await Promise.all([buscarHelity(fecha, sentido), buscarAerolineas(fecha, sentido)]);
     let combos = [];
     let mensaje = '';
     const helisConPlaza = helis.filter((h) => h.plazas > 0);
-    if (!vuelos) {
-      mensaje = `No tengo el horario de Iberia y Air Europa del ${etiquetaFecha(fecha)}. El horario guardado llega hasta el ${etiquetaFecha(horarios.hasta)}.`;
-    } else if (!helis.length) {
+    if (!helis.length) {
       mensaje = 'Helity no ha devuelto vuelos para ese día.';
     } else if (!helisConPlaza.length) {
       mensaje = 'Ese día no quedan plazas en Helity. Si hace falta, mira ferry o tren.';
+    } else if (!vuelos || !vuelos.length) {
+      const lista = helisConPlaza.map((h) => `${h.sale} · ${plazasTexto(h.plazas)}`).join(', ');
+      mensaje = `Helity ${etiquetaFecha(fecha)}: ${lista}. No encuentro vuelos de Iberia y Air Europa para ese día.`;
     } else {
       combos = sentido === 'ida' ? combinarIda(helis, vuelos) : combinarVuelta(helis, vuelos);
       if (!combos.length) mensaje = 'No hay una combinación que enlace a tiempo ese día.';
@@ -457,27 +466,11 @@ function guardarOpcion() {
   estado.guardado = true;
   ir(2);
 }
-let despegueEnCurso = false;
-function mostrarDespegue(luego) {
-  const capa = document.getElementById('despegue');
-  const cohete = document.getElementById('cohete');
-  if (!capa || !cohete) { luego(); return; }
-  despegueEnCurso = true;
-  capa.hidden = false;
-  const src = 'animacion/cohete-despegue.svg';
-  cohete.data = src + '?t=' + Date.now();
-  window.setTimeout(() => {
-    capa.hidden = true;
-    despegueEnCurso = false;
-    luego();
-  }, 1100);
-}
 function elegirDestino(destino) {
-  if (despegueEnCurso) return;
   estado.destino = destino;
   estado.tramo = destino === 'ceuta' ? 'vuelta' : 'ida';
   estado.guardado = false;
-  mostrarDespegue(() => ir(1));
+  ir(1);
 }
 function cambiarViaje(viaje) {
   estado.viaje = viaje;

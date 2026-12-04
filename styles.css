@@ -193,20 +193,3 @@ button { font: inherit; color: inherit; border: 0; background: none; text-align:
 .copy { width: 100%; margin-top: 2.8rem; background: #1c1c1e; color: #fff; border-radius: 2.8rem; padding: 3.4rem 3.6rem; display: flex; align-items: center; justify-content: center; gap: 1.8rem; font-size: 3.8rem; font-weight: 720; font-variation-settings: "opsz" 32; }
 .copy svg { width: 4.4rem; height: 4.4rem; }
 .hint { margin-top: 1.8rem; text-align: center; font-size: 2.8rem; color: #6e675e; font-weight: 550; font-variation-settings: "opsz" 28; }
-
-.despegue {
-  position: fixed;
-  inset: 0;
-  z-index: 20;
-  background: #f6f4ef;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.despegue[hidden] { display: none; }
-
-.despegue object {
-  width: 78vw;
-  height: 76vw;
-  pointer-events: none;
-}
