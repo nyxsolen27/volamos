@@ -193,3 +193,160 @@ button { font: inherit; color: inherit; border: 0; background: none; text-align:
 .copy { width: 100%; margin-top: 2.8rem; background: #1c1c1e; color: #fff; border-radius: 2.8rem; padding: 3.4rem 3.6rem; display: flex; align-items: center; justify-content: center; gap: 1.8rem; font-size: 3.8rem; font-weight: 720; font-variation-settings: "opsz" 32; }
 .copy svg { width: 4.4rem; height: 4.4rem; }
 .hint { margin-top: 1.8rem; text-align: center; font-size: 2.8rem; color: #6e675e; font-weight: 550; font-variation-settings: "opsz" 28; }
+
+/* Portada aprobada: logo en movimiento, PRESENTS, Destino, logos abajo */
+@font-face {
+  font-family: Cinzel;
+  src: url("fonts/Cinzel.woff") format("woff");
+  font-weight: 100 900;
+  font-display: block;
+}
+.s0 {
+  position: relative;
+  min-height: 100dvh;
+  overflow: hidden;
+  background: radial-gradient(120% 80% at 50% 0%, #faf7f1 0%, #f4f0e8 46%, #efeae1 100%);
+}
+.s0 .home-frame {
+  position: absolute;
+  inset: 4.265rem;
+  border: 1px solid rgba(26, 24, 20, 0.14);
+  pointer-events: none;
+  z-index: 3;
+}
+.s0 .content.home {
+  min-height: 100dvh;
+  padding: 46.911rem 5.212rem 28rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  z-index: 1;
+}
+.s0 .logo {
+  width: 69.182rem;
+}
+.s0 .logo svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+.s0 .presents-row {
+  margin-top: 5.212rem;
+  display: flex;
+  align-items: center;
+  gap: 3.317rem;
+  width: 59.231rem;
+}
+.s0 .presents-row .rule {
+  flex: 1;
+  height: 1px;
+  background: rgba(26, 24, 20, 0.38);
+}
+.s0 .presents {
+  font-family: Cinzel, serif;
+  font-weight: 500;
+  font-size: 3.080rem;
+  letter-spacing: 0.42em;
+  text-indent: 0.42em;
+  color: #1a1814;
+  text-transform: uppercase;
+}
+.s0 h1 {
+  white-space: nowrap;
+  margin-top: 8.529rem;
+  font-family: Inter, sans-serif;
+  font-weight: 740;
+  font-size: 5.212rem;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+  text-align: center;
+  color: #1c1c1e;
+}
+.s0 .choices {
+  margin-top: 5.212rem;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 2.369rem;
+}
+.s0 .btn {
+  width: 100%;
+  background: #fff;
+  border-radius: 3.317rem;
+  padding: 3.080rem 4.265rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border: 0;
+}
+.s0 .btn .t {
+  font-family: Inter, sans-serif;
+  font-size: 3.791rem;
+  font-weight: 720;
+  letter-spacing: -0.02em;
+}
+.s0 .btn .chev {
+  font-size: 4.265rem;
+  color: #8a8175;
+  font-weight: 500;
+}
+.s0 .btn.primary { background: #1c1c1e; color: #fff; }
+.s0 .btn.primary .chev { color: #d9d3c8; }
+
+.s0 .partners {
+  position: absolute;
+  left: 8.529rem;
+  right: 8.529rem;
+  bottom: 8.055rem;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  justify-items: center;
+  column-gap: 4.265rem;
+  row-gap: 3.791rem;
+  z-index: 2;
+}
+.s0 .partners img {
+  display: block;
+  width: auto;
+  object-fit: contain;
+}
+.s0 .partners .oh { height: 6.634rem; }
+.s0 .partners .ib { height: 4.265rem; }
+.s0 .partners .he { height: 5.686rem; }
+.s0 .partners .ae { height: 4.738rem; }
+
+.s0 .robot-motion {
+  transform-box: fill-box;
+  transform-origin: 50% 85%;
+  animation: robot-vivo 2.8s ease-in-out 0.9s infinite;
+}
+.s0 .antena {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: antena 2.8s ease-in-out 1s infinite;
+}
+.s0 .ojos {
+  transform-box: fill-box;
+  transform-origin: 50% 55%;
+  animation: blink 3.4s ease-in-out 1.5s infinite;
+}
+@keyframes robot-vivo {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  30% { transform: translateY(-8px) rotate(-2deg); }
+  55% { transform: translateY(1px) rotate(1.6deg); }
+  75% { transform: translateY(-3px) rotate(-0.6deg); }
+}
+@keyframes antena {
+  0%, 100% { transform: rotate(0deg); }
+  20% { transform: rotate(14deg); }
+  45% { transform: rotate(-10deg); }
+  70% { transform: rotate(6deg); }
+}
+@keyframes blink {
+  0%, 80%, 94%, 100% { transform: scaleY(1); }
+  86% { transform: scaleY(0.08); }
+  90% { transform: scaleY(1); }
+}
