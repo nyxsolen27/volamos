@@ -96,6 +96,17 @@ function comboActual() {
   return combosActivos()[estado.combo] || null;
 }
 
+/* sentido de la ruta: 'ida' = Ceuta→Madrid, 'vuelta' = Madrid→Ceuta.
+   Si el destino de la portada es Ceuta, el tramo «ida» del viajero es ir a Ceuta
+   (ruta vuelta) y el tramo «vuelta» es volver a Madrid (ruta ida). */
+function sentidoRuta() {
+  if (estado.destino === 'ceuta') return estado.tramo === 'ida' ? 'vuelta' : 'ida';
+  return estado.tramo;
+}
+function etiquetaTramo() {
+  return estado.tramo === 'ida' ? 'Ida' : 'Vuelta';
+}
+
 /* ---------- Datos ---------- */
 let horariosCache = null;
 async function cargarHorarios() {
@@ -205,10 +216,11 @@ async function buscarAerolineas(fecha, sentido) {
 }
 
 async function buscar() {
-  const sentido = estado.tramo;
+  const tramo = estado.tramo;
+  const sentido = sentidoRuta();
   const fecha = fechaActiva();
   if (!fecha) {
-    estado.resultados[sentido] = { fecha: null, combos: [], mensaje: 'Elige el día de vuelta en el calendario.' };
+    estado.resultados[tramo] = { fecha: null, combos: [], mensaje: 'Elige el día de vuelta en el calendario.' };
     ir(1);
     return;
   }
@@ -230,9 +242,9 @@ async function buscar() {
       combos = sentido === 'ida' ? combinarIda(helis, vuelos) : combinarVuelta(helis, vuelos);
       if (!combos.length) mensaje = 'No hay una combinación que enlace a tiempo ese día.';
     }
-    estado.resultados[sentido] = { fecha, combos, mensaje, helity: helis.length };
+    estado.resultados[tramo] = { fecha, combos, mensaje, helity: helis.length };
   } catch (err) {
-    estado.resultados[sentido] = { fecha, combos: [], mensaje: 'No he podido buscar ahora. Prueba otra vez.' };
+    estado.resultados[tramo] = { fecha, combos: [], mensaje: 'No he podido buscar ahora. Prueba otra vez.' };
   }
   estado.buscando = false;
   estado.combo = 0;
@@ -322,7 +334,7 @@ function calendario() {
     const enRango = redondo && !!estado.vuelta && iso > estado.ida && iso < estado.vuelta;
     if (esIda) {
       cls = redondo && estado.vuelta ? 'ida' : 'sel';
-      tag = (!redondo && estado.destino === 'ceuta') ? 'Vuelta' : 'Ida';
+      tag = 'Ida';
     } else if (esVuelta) {
       cls = 'vuelta';
       tag = 'Vuelta';
@@ -348,7 +360,7 @@ function pillsDireccion() {
   const vueltaFecha = redondo ? estado.vuelta : estado.ida;
   const vueltaTxt = vueltaFecha ? `Vuelta · ${etiquetaFecha(vueltaFecha)}` : 'Vuelta';
   const vueltaBtn = `<button data-tramo="vuelta" class="${vueltaOn}">${vueltaTxt}</button>`;
-  if (!redondo) return estado.destino === 'ceuta' ? vueltaBtn : idaBtn;
+  if (!redondo) return idaBtn;
   return idaBtn + vueltaBtn;
 }
 function grafico() {
@@ -418,7 +430,7 @@ function pantalla2() {
       + pieza(`wait${c.justo ? ' striped' : ''}`, c.espera, `<div class="waittxt">${c.espera} min</div>`)
       + pieza('heli', c.heliMin, logo('heli'));
   const seg = (opts, sel, attr) => `<div class="seg">${opts.map((o, i) => `<button data-${attr}="${i}" class="${i === sel ? 'on' : ''}">${o}</button>`).join('')}</div>`;
-  const sentidoTxt = c.sentido === 'ida' ? 'ida' : 'vuelta';
+  const sentidoTxt = estado.tramo === 'ida' ? 'ida' : 'vuelta';
   const ciudad = c.sentido === 'ida' ? 'Madrid' : 'Ceuta';
   const fecha = fechaActiva();
   const info = c.sentido === 'ida'
@@ -433,7 +445,7 @@ function pantalla2() {
     <div class="kicker">Opción elegida · ${sentidoTxt} ${etiquetaFecha(fecha)}</div>
     <h1>${c.sale} → ${c.llega} ${ciudad}</h1>
     <div class="summary"><div class="stack">${stack}</div>
-      <div class="info"><h2>${c.sentido === 'ida' ? 'Ida' : 'Vuelta'}</h2>
+      <div class="info"><h2>${etiquetaTramo()}</h2>
         ${info}
         ${c.justo ? '<div class="pill">Enlace justo</div>' : ''}</div></div>
     <div class="fare"><h3>Tarifa</h3>
@@ -455,8 +467,8 @@ function mensaje() {
   if (!c) return '';
   const fecha = fechaActiva();
   const cuerpo = c.sentido === 'ida'
-    ? [`Ida · ${etiquetaFecha(fecha)}`, `Ceuta ${c.helity.sale} · Helity`, `Málaga · espera ${c.espera} min`, `Madrid ${c.avion.llega} · ${TRAMOS[c.vuelo].nombre}`]
-    : [`Vuelta · ${etiquetaFecha(fecha)}`, `Madrid ${c.avion.sale} · ${TRAMOS[c.vuelo].nombre}`, `Málaga · espera ${c.espera} min`, `Ceuta ${c.helity.llega} · Helity`];
+    ? [`${etiquetaTramo()} · ${etiquetaFecha(fecha)}`, `Ceuta ${c.helity.sale} · Helity`, `Málaga · espera ${c.espera} min`, `Madrid ${c.avion.llega} · ${TRAMOS[c.vuelo].nombre}`]
+    : [`${etiquetaTramo()} · ${etiquetaFecha(fecha)}`, `Madrid ${c.avion.sale} · ${TRAMOS[c.vuelo].nombre}`, `Málaga · espera ${c.espera} min`, `Ceuta ${c.helity.llega} · Helity`];
   return [`Hola ${q.nombre},`, '', '¿Me pides este billete, por favor?', '',
     ...cuerpo, '',
     CLASES[estado.clase], CONDICIONES[estado.cond], '', 'Gracias'].join('\n');
@@ -518,13 +530,14 @@ function guardarOpcion() {
 }
 function elegirDestino(destino) {
   estado.destino = destino;
-  estado.tramo = destino === 'ceuta' ? 'vuelta' : 'ida';
+  estado.tramo = 'ida';
   estado.guardado = false;
+  estado.resultados = { ida: null, vuelta: null };
   ir(1);
 }
 function cambiarViaje(viaje) {
   estado.viaje = viaje;
-  if (viaje === 'ida') estado.tramo = estado.destino === 'ceuta' ? 'vuelta' : 'ida';
+  if (viaje === 'ida') estado.tramo = 'ida';
   ir(1);
 }
 

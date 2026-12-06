@@ -1,4 +1,4 @@
-const CACHE = 'volamos-v10';
+const CACHE = 'volamos-v11';
 const FILES = [
   './',
   './index.html',
