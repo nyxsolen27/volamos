@@ -13,6 +13,8 @@ const DESTINATARIOS = {
 };
 const MIN_IDA = 15;     // espera mínima en Málaga, ida
 const MIN_VUELTA = 20;  // Fuad: en la vuelta bastan 20 minutos
+const MAX_ESPERA = 240; // no se proponen enlaces con más de 4 h de espera en Málaga
+const MAX_ENLACES = 4;  // vuelos de aerolínea que se muestran por cada helicóptero
 const HELITY_URL = 'https://helity.es/admin/index.php?r=booking%2Fflights';
 const AEROLINEAS_URL = 'https://volamos-vuelos.worker.beacon.host/';
 
@@ -28,6 +30,7 @@ const estado = {
   vuelta: '2026-12-10',
   buscando: false,
   guardado: false,
+  filtro: 'disp',         // 'disp' = solo con plazas en Helity · 'todas' = también las completas
   resultados: { ida: null, vuelta: null },
 };
 
@@ -68,7 +71,7 @@ function moverMes(delta) {
 const $ = (id) => document.getElementById(id);
 const min = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
 const pct = (n) => (n * 100).toFixed(2) + '%';
-const H0 = 8 * 60, HORAS = 13 * 60; // eje 08:00–21:00
+const H0 = 6 * 60, HORAS = 18 * 60; // eje 06:00–24:00 (que no se corten los vuelos de madrugada ni de noche)
 
 function logo(k) { return `<img src="${TRAMOS[k].logo}" alt="${TRAMOS[k].nombre}">`; }
 function barra(clase, top, alto, contenido) {
@@ -90,7 +93,13 @@ function resultadoActivo() {
 }
 function combosActivos() {
   const r = resultadoActivo();
-  return r && r.combos ? r.combos : [];
+  if (!r || !r.combos) return [];
+  return estado.filtro === 'todas' ? r.combos : r.combos.filter((c) => !c.completo);
+}
+function durTxt(n) {
+  if (n < 60) return n + ' min';
+  const h = Math.floor(n / 60), m = n % 60;
+  return h + ' h' + (m ? ' ' + m + ' min' : '');
 }
 function comboActual() {
   return combosActivos()[estado.combo] || null;
@@ -145,6 +154,7 @@ function plazasTexto(n) {
 function armar(sentido, h, v, espera) {
   const heliMin = min(h.llega) - min(h.sale);
   const vueloMin = min(v.llega) - min(v.sale);
+  const completo = !(h.plazas > 0);
   const segmentos = sentido === 'ida'
     ? [
         { k: 'heli', desde: h.sale, dur: heliMin },
@@ -160,8 +170,9 @@ function armar(sentido, h, v, espera) {
     sentido,
     sale: sentido === 'ida' ? h.sale : v.sale,
     llega: sentido === 'ida' ? v.llega : h.llega,
-    plazas: h.plazas,
-    dot: h.plazas > 0 && h.plazas <= 2 ? 'a' : 'g',
+    plazas: completo ? 0 : h.plazas,
+    completo,
+    dot: completo ? 'r' : (h.plazas <= 2 ? 'a' : 'g'),
     justo: espera <= 25,
     espera,
     heliMin,
@@ -172,14 +183,16 @@ function armar(sentido, h, v, espera) {
     segmentos,
   };
 }
+/* Se generan siempre todas las combinaciones (también con helicóptero completo);
+   el selector «Disponibles / Todas» decide cuáles se enseñan. */
 function combinarIda(helis, vuelos) {
   const combos = [];
-  const conPlazas = helis.filter((h) => h.plazas > 0).sort((a, b) => min(a.sale) - min(b.sale));
-  for (const h of conPlazas) {
+  const ordenados = [...helis].sort((a, b) => min(a.sale) - min(b.sale));
+  for (const h of ordenados) {
     const enlaces = vuelos
-      .filter((v) => min(v.sale) >= min(h.llega) + MIN_IDA)
+      .filter((v) => min(v.sale) >= min(h.llega) + MIN_IDA && min(v.sale) - min(h.llega) <= MAX_ESPERA)
       .sort((a, b) => min(a.sale) - min(b.sale))
-      .slice(0, 2);
+      .slice(0, MAX_ENLACES);
     for (const v of enlaces) combos.push(armar('ida', h, v, min(v.sale) - min(h.llega)));
   }
   combos.sort((a, b) => min(a.sale) - min(b.sale) || min(a.avion.sale) - min(b.avion.sale));
@@ -188,14 +201,15 @@ function combinarIda(helis, vuelos) {
 function combinarVuelta(helis, vuelos) {
   const combos = [];
   const vuelosOrd = [...vuelos].sort((a, b) => min(a.sale) - min(b.sale));
-  const helisConPlaza = helis.filter((h) => h.plazas > 0).sort((a, b) => min(a.sale) - min(b.sale));
-  for (const h of helisConPlaza) {
+  const ordenados = [...helis].sort((a, b) => min(a.sale) - min(b.sale));
+  const conPlaza = ordenados.filter((h) => h.plazas > 0);
+  for (const h of ordenados) {
     const enlaces = vuelosOrd
-      .filter((v) => min(v.llega) <= min(h.sale) - MIN_VUELTA)
+      .filter((v) => min(v.llega) <= min(h.sale) - MIN_VUELTA && min(h.sale) - min(v.llega) <= MAX_ESPERA)
       .sort((a, b) => min(b.llega) - min(a.llega))
-      .slice(0, 2);
+      .slice(0, MAX_ENLACES);
     for (const v of enlaces) {
-      const yaEnlazaAntes = helisConPlaza.some((antes) =>
+      const yaEnlazaAntes = conPlaza.some((antes) =>
         min(antes.sale) < min(h.sale) && min(v.llega) <= min(antes.sale) - MIN_VUELTA
       );
       if (yaEnlazaAntes) continue;
@@ -206,13 +220,42 @@ function combinarVuelta(helis, vuelos) {
   return combos;
 }
 
+const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+/* Iberia y Air Europa vienen de Google Flights a través del worker, que a veces contesta 429
+   o una lista vacía. Se reintenta con pausas crecientes y, si no hay manera, se usa la última
+   respuesta buena de ese día guardada en el móvil. */
 async function buscarAerolineas(fecha, sentido) {
-  const url = `${AEROLINEAS_URL}?fecha=${encodeURIComponent(fecha)}&sentido=${encodeURIComponent(sentido)}`;
-  const res = await fetch(url, { cache: 'no-store' });
-  if (!res.ok) throw new Error('aerolineas');
-  const data = await res.json();
-  if (!data || !Array.isArray(data.vuelos)) throw new Error('aerolineas');
-  return data.vuelos.filter((v) => v && v.sale && v.llega && (v.cia === 'iberia' || v.cia === 'europa'));
+  const url = AEROLINEAS_URL + '?fecha=' + encodeURIComponent(fecha) + '&sentido=' + encodeURIComponent(sentido);
+  const clave = 'volamos-aero-' + sentido + '-' + fecha;
+  const pausas = [0, 1000, 2500, 5000, 8000];
+  let respondio = false;
+  for (let i = 0; i < pausas.length; i++) {
+    if (pausas[i]) { estado.reintento = i; if (estado.buscando && estado.pantalla === 1) ir(1); await esperar(pausas[i]); }
+    try {
+      const res = await fetch(url, { cache: 'no-store' });
+      if (!res.ok) continue;
+      const data = await res.json();
+      if (!data || !Array.isArray(data.vuelos)) continue;
+      respondio = true;
+      const vuelos = data.vuelos.filter((v) => v && v.sale && v.llega && (v.cia === 'iberia' || v.cia === 'europa'));
+      if (vuelos.length) {
+        try { localStorage.setItem(clave, JSON.stringify({ t: Date.now(), vuelos })); } catch (e) { /* sin almacenamiento */ }
+        return { vuelos, cache: false };
+      }
+    } catch (e) { /* se reintenta */ }
+  }
+  try {
+    const g = JSON.parse(localStorage.getItem(clave) || 'null');
+    if (g && Array.isArray(g.vuelos) && g.vuelos.length && Date.now() - g.t < 24 * 3600 * 1000) {
+      return { vuelos: g.vuelos, cache: true, cuando: g.t };
+    }
+  } catch (e) { /* sin copia guardada */ }
+  if (!respondio) throw new Error('aerolineas');
+  return { vuelos: [], cache: false };
+}
+async function buscarHelityConReintento(fecha, sentido) {
+  try { return await buscarHelity(fecha, sentido); }
+  catch (e) { await esperar(800); return buscarHelity(fecha, sentido); }
 }
 
 async function buscar() {
@@ -227,26 +270,28 @@ async function buscar() {
   estado.buscando = true;
   ir(1);
   try {
-    const [helis, vuelos] = await Promise.all([buscarHelity(fecha, sentido), buscarAerolineas(fecha, sentido)]);
+    const [helis, aero] = await Promise.all([buscarHelityConReintento(fecha, sentido), buscarAerolineas(fecha, sentido)]);
+    const vuelos = aero.vuelos;
     let combos = [];
     let mensaje = '';
     const helisConPlaza = helis.filter((h) => h.plazas > 0);
     if (!helis.length) {
       mensaje = 'Helity no ha devuelto vuelos para ese día.';
-    } else if (!helisConPlaza.length) {
-      mensaje = 'Ese día no quedan plazas en Helity. Si hace falta, mira ferry o tren.';
-    } else if (!vuelos || !vuelos.length) {
-      const lista = helisConPlaza.map((h) => `${h.sale} · ${plazasTexto(h.plazas)}`).join(', ');
-      mensaje = `Helity ${etiquetaFecha(fecha)}: ${lista}. No encuentro vuelos de Iberia y Air Europa para ese día.`;
+    } else if (!vuelos.length) {
+      const lista = helisConPlaza.map((h) => h.sale + ' · ' + plazasTexto(h.plazas)).join(', ');
+      mensaje = lista
+        ? 'Helity ' + etiquetaFecha(fecha) + ': ' + lista + '. No encuentro vuelos de Iberia y Air Europa para ese día.'
+        : 'Ese día no quedan plazas libres en Helity y no encuentro vuelos de Iberia y Air Europa.';
     } else {
       combos = sentido === 'ida' ? combinarIda(helis, vuelos) : combinarVuelta(helis, vuelos);
       if (!combos.length) mensaje = 'No hay una combinación que enlace a tiempo ese día.';
     }
-    estado.resultados[tramo] = { fecha, combos, mensaje, helity: helis.length };
+    estado.resultados[tramo] = { fecha, combos, mensaje, helity: helis.length, cache: aero.cache ? aero.cuando : null };
   } catch (err) {
     estado.resultados[tramo] = { fecha, combos: [], mensaje: 'No he podido buscar ahora. Prueba otra vez.' };
   }
   estado.buscando = false;
+  estado.reintento = 0;
   estado.combo = 0;
   ir(1);
 }
@@ -364,42 +409,44 @@ function pillsDireccion() {
   return idaBtn + vueltaBtn;
 }
 function grafico() {
-  const ejes = Array.from({ length: 14 }, (_, i) => `<div class="tick" style="top:${pct(i / 13)}">${String(8 + i).padStart(2, '0')}:00</div>`).join('');
-  const lineas = Array.from({ length: 13 }, (_, i) => `<div class="gridline" style="top:${pct(i / 13)}"></div>`).join('');
+  const horasTotal = HORAS / 60;
+  const ejes = Array.from({ length: horasTotal + 1 }, (_, i) => '<div class="tick" style="top:' + pct(i / horasTotal) + '">' + String((H0 / 60 + i) % 24).padStart(2, '0') + ':00</div>').join('');
+  const lineas = Array.from({ length: horasTotal }, (_, i) => '<div class="gridline" style="top:' + pct(i / horasTotal) + '"></div>').join('');
   const combos = combosActivos();
-  const heads = combos.map((c, i) => `<div class="colhead pick" role="button" tabindex="0" data-i="${i}">
-      <div class="dep">${c.sale}</div><div class="arr">llega ${c.llega}</div>
-      <div class="dot ${c.dot}"></div><div class="seats">${plazasTexto(c.plazas)}</div></div>`).join('');
+  const heads = combos.map((c, i) => '<div class="colhead pick' + (c.completo ? ' completo' : '') + '" role="button" tabindex="0" data-i="' + i + '">'
+      + '<div class="dep">' + c.sale + '</div><div class="arr">llega ' + c.llega + '</div>'
+      + '<div class="dot ' + c.dot + '"></div><div class="seats' + (c.completo ? ' full' : '') + '">' + (c.completo ? 'Completo' : plazasTexto(c.plazas)) + '</div></div>').join('');
   const lanes = combos.map((c, i) => {
     const barras = c.segmentos.map((s, j, a) => {
       const pos = j === 0 ? 'start' : j === a.length - 1 ? 'end' : '';
-      const cls = s.k === 'wait' ? `wait${c.justo ? ' striped' : ''}` : `${s.k} ${pos}`;
-      const html = s.k === 'wait' ? `${s.dur}′` : logo(s.k);
+      const cls = s.k === 'wait' ? 'wait' + (c.justo ? ' striped' : '') : s.k + ' ' + pos;
+      const html = s.k === 'wait' ? s.dur + '′' : logo(s.k);
       return barra(cls, (min(s.desde) - H0) / HORAS, s.dur / HORAS, html);
     }).join('');
-    return `<div class="lane pick" role="button" tabindex="0" data-i="${i}" aria-label="Combinación de las ${c.sale}">${lineas}${barras}</div>`;
+    return '<div class="lane pick' + (c.completo ? ' completo' : '') + '" role="button" tabindex="0" data-i="' + i + '" aria-label="Combinación de las ' + c.sale + (c.completo ? ' (completo)' : '') + '">' + lineas + barras + '</div>';
   }).join('');
 
   let aviso = '';
-  if (estado.buscando) aviso = 'Buscando vuelos de ese día…';
+  const r = resultadoActivo();
+  if (estado.buscando) aviso = 'Buscando vuelos de ese día…' + (estado.reintento ? ' (reintento ' + estado.reintento + ')' : '');
   else {
-    const r = resultadoActivo();
     if (!r) aviso = 'Pulsa «Buscar vuelos de ese día».';
-    else if (!combos.length) aviso = r.mensaje || 'No hay combinaciones ese día.';
+    else if (!combos.length) {
+      aviso = r.combos && r.combos.length && estado.filtro === 'disp'
+        ? 'Ese día no quedan plazas libres en Helity. Pulsa «Todas» para ver también las combinaciones completas.'
+        : (r.mensaje || 'No hay combinaciones ese día.');
+    }
   }
-  const vacio = aviso ? `<div class="chart-empty">${aviso}</div>` : '';
-  return `<div class="chart">
-    <div class="axis-fixed">
-      <div class="corner"></div>
-      <div class="axis">${ejes}</div>
-    </div>
-    <div class="chart-scroll">
-      <div class="cols">
-        <div class="heads">${heads}</div>
-        <div class="plot">${lanes}${vacio}</div>
-      </div>
-    </div>
-  </div>`;
+  const vacio = aviso ? '<div class="chart-empty">' + aviso + '</div>' : '';
+  let nota = '';
+  if (!estado.buscando && r && r.cache) {
+    const h = new Date(r.cache);
+    nota = '<div class="foot">Iberia y Air Europa: no he podido consultarlos ahora; son los datos guardados a las ' + String(h.getHours()).padStart(2, '0') + ':' + String(h.getMinutes()).padStart(2, '0') + '.</div>';
+  }
+  return '<div class="chart">'
+    + '<div class="axis-fixed"><div class="corner"></div><div class="axis">' + ejes + '</div></div>'
+    + '<div class="chart-scroll"><div class="cols"><div class="heads">' + heads + '</div><div class="plot">' + lanes + vacio + '</div></div></div>'
+    + '</div>' + nota;
 }
 function pantalla1() {
   const ida = estado.viaje === 'ida-vuelta';
@@ -410,6 +457,9 @@ function pantalla1() {
       <button data-viaje="ida-vuelta" class="${ida ? 'on' : ''}">Ida y vuelta</button></div>
     ${calendario()}
     <div class="seg dir">${pillsDireccion()}</div>
+    <div class="seg filt" role="group" aria-label="Qué combinaciones ver">
+      <button data-filtro="disp" class="${estado.filtro === 'disp' ? 'on' : ''}">Disponibles</button>
+      <button data-filtro="todas" class="${estado.filtro === 'todas' ? 'on' : ''}">Todas</button></div>
     <button class="buscar" data-buscar>Buscar vuelos de ese día</button>
     <div class="legend">${LEYENDA.map(([k, n]) => `<span><i class="sw ${k}"></i>${n}</span>`).join('')}</div>
     ${grafico()}
@@ -417,47 +467,74 @@ function pantalla1() {
 }
 
 /* ---------- Pantalla 2 ---------- */
+/* Los dos vuelos de la combinación, en el orden del viaje */
+function piernas(c) {
+  const h = c.helity, v = c.avion;
+  const heli = { k: 'heli', num: h.nombre, sale: h.sale, llega: h.llega, plazas: c.plazas, completo: c.completo };
+  const aire = { k: v.cia, num: v.vuelo || '', sale: v.sale, llega: v.llega };
+  if (c.sentido === 'ida') {
+    return [
+      Object.assign({}, heli, { de: 'Ceuta', deC: 'JCU', a: 'Málaga', aC: 'AGP' }),
+      Object.assign({}, aire, { de: 'Málaga', deC: 'AGP', a: 'Madrid T4', aC: 'MAD' }),
+    ];
+  }
+  return [
+    Object.assign({}, aire, { de: 'Madrid T4', deC: 'MAD', a: 'Málaga', aC: 'AGP' }),
+    Object.assign({}, heli, { de: 'Málaga', deC: 'AGP', a: 'Ceuta', aC: 'JCU' }),
+  ];
+}
+function tarjetaVuelo(p, n) {
+  const cia = TRAMOS[p.k].nombre;
+  const cab = n + '.º vuelo · ' + cia + (p.num ? ' ' + p.num : '');
+  const extra = p.k === 'heli' ? ' · ' + (p.completo ? 'Completo, sin plazas libres' : plazasTexto(p.plazas)) : '';
+  return '<div class="leg">'
+    + '<div class="rail ' + p.k + '">' + logo(p.k) + (p.num ? '<div class="num">' + p.num + '</div>' : '') + '</div>'
+    + '<div class="body"><div class="tag">' + cab + '</div>'
+    + '<div class="times">'
+    + '<div><div class="lbl">Sale</div><div class="t">' + p.sale + '</div><div class="place">' + p.de + ' <span>' + p.deC + '</span></div></div>'
+    + '<div class="arrow">→</div>'
+    + '<div><div class="lbl">Llega</div><div class="t">' + p.llega + '</div><div class="place">' + p.a + ' <span>' + p.aC + '</span></div></div>'
+    + '</div>'
+    + '<div class="meta">' + (min(p.llega) - min(p.sale)) + ' min en el aire' + extra + '</div></div></div>';
+}
+function bloqueEspera(c, p1, p2) {
+  const j = c.justo;
+  return '<div class="wait-block' + (j ? ' justo' : '') + '">'
+    + '<div class="rail' + (j ? ' striped' : '') + '">' + c.espera + '′</div>'
+    + '<div class="body"><div class="tag">Espera en Málaga</div>'
+    + '<div class="big">' + durTxt(c.espera) + '</div>'
+    + '<div class="rango">de ' + p1.llega + ' (llegas) a ' + p2.sale + ' (sale el siguiente)</div>'
+    + (j ? '<div class="aviso"><span class="pill">⚠ Enlace muy justo</span><p>Solo ' + c.espera + ' min entre la llegada y la salida. Un retraso pequeño puede hacerte perder el enlace.</p></div>' : '')
+    + '</div></div>';
+}
 function pantalla2() {
   const c = comboActual();
   if (!c) { ir(1); return; }
+  const [p1, p2] = piernas(c);
   const total = c.heliMin + c.espera + c.vueloMin;
-  const pieza = (cls, d, html) => `<div class="piece ${cls}" style="height:${(d / Math.max(total, 1) * 100).toFixed(1)}%">${html}</div>`;
-  const stack = c.sentido === 'ida'
-    ? pieza('heli', c.heliMin, logo('heli'))
-      + pieza(`wait${c.justo ? ' striped' : ''}`, c.espera, `<div class="waittxt">${c.espera} min</div>`)
-      + pieza(c.vuelo, c.vueloMin, logo(c.vuelo))
-    : pieza(c.vuelo, c.vueloMin, logo(c.vuelo))
-      + pieza(`wait${c.justo ? ' striped' : ''}`, c.espera, `<div class="waittxt">${c.espera} min</div>`)
-      + pieza('heli', c.heliMin, logo('heli'));
-  const seg = (opts, sel, attr) => `<div class="seg">${opts.map((o, i) => `<button data-${attr}="${i}" class="${i === sel ? 'on' : ''}">${o}</button>`).join('')}</div>`;
+  const seg = (opts, sel, attr) => '<div class="seg">' + opts.map((o, i) => '<button data-' + attr + '="' + i + '" class="' + (i === sel ? 'on' : '') + '">' + o + '</button>').join('') + '</div>';
   const sentidoTxt = estado.tramo === 'ida' ? 'ida' : 'vuelta';
   const ciudad = c.sentido === 'ida' ? 'Madrid' : 'Ceuta';
   const fecha = fechaActiva();
-  const info = c.sentido === 'ida'
-    ? `<div class="line">Helity · ${plazasTexto(c.plazas)}</div>
-       <div class="line">Espera ${c.espera} min en Málaga</div>
-       <div class="line">${TRAMOS[c.vuelo].nombre} · ${CLASES[estado.clase].toLowerCase()}</div>`
-    : `<div class="line">${TRAMOS[c.vuelo].nombre} · ${CLASES[estado.clase].toLowerCase()}</div>
-       <div class="line">Espera ${c.espera} min en Málaga</div>
-       <div class="line">Helity · ${plazasTexto(c.plazas)}</div>`;
-  $('s2').innerHTML = `<div class="content">
-    <button class="back" data-ir="1">‹ Volver a las combinaciones</button>
-    <div class="kicker">Opción elegida · ${sentidoTxt} ${etiquetaFecha(fecha)}</div>
-    <h1>${c.sale} → ${c.llega} ${ciudad}</h1>
-    <div class="summary"><div class="stack">${stack}</div>
-      <div class="info"><h2>${etiquetaTramo()}</h2>
-        ${info}
-        ${c.justo ? '<div class="pill">Enlace justo</div>' : ''}</div></div>
-    <div class="fare"><h3>Tarifa</h3>
-      <div class="lbl">Clase</div>${seg(CLASES, estado.clase, 'clase')}
-      <div class="lbl">Condiciones</div>${seg(CONDICIONES, estado.cond, 'cond')}</div>
-    <h3 class="ask">¿Qué hacemos con esta opción?</h3>
-    <div class="actions">
-      <button class="btn primary" data-quien="raquel"><div><div class="t">Reservar a través de Raquel</div><div class="s">Prepara el WhatsApp. No se envía solo.</div></div><div class="chev">›</div></button>
-      <button class="btn" data-quien="nuzha"><div><div class="t">Reservar a través de Nuzha</div><div class="s">Prepara el mensaje de Teams. No se envía solo.</div></div><div class="chev">›</div></button>
-      <button class="btn" data-guardar><div><div class="t">Solo guardar esta opción</div><div class="s">Sin pedir billetes.</div></div><div class="chev">›</div></button>
-    </div>
-    ${estado.guardado ? '<div class="note">Opción guardada.</div>' : ''}</div>`;
+  const off = c.completo ? ' disabled' : '';
+  const pie = (txt) => (c.completo ? 'No disponible: el helicóptero está completo.' : txt);
+  $('s2').innerHTML = '<div class="content">'
+    + '<button class="back" data-ir="1">‹ Volver a las combinaciones</button>'
+    + '<div class="kicker">Opción elegida · ' + sentidoTxt + ' ' + etiquetaFecha(fecha) + '</div>'
+    + '<h1>' + c.sale + ' → ' + c.llega + ' ' + ciudad + '</h1>'
+    + '<div class="chips"><span class="chip">Viaje total ' + durTxt(total) + '</span>' + (c.completo ? '<span class="chip off">Completo</span>' : '') + '</div>'
+    + (c.completo ? '<div class="alerta">Helicóptero sin plazas libres ahora mismo<small>Helity marca 0 plazas en el ' + c.helity.nombre + ' de las ' + c.helity.sale + '. Puedes ver las horas, pero no se puede pedir este billete.</small></div>' : '')
+    + '<div class="tarjetas">' + tarjetaVuelo(p1, 1) + bloqueEspera(c, p1, p2) + tarjetaVuelo(p2, 2) + '</div>'
+    + '<div class="fare"><h3>Tarifa</h3>'
+    + '<div class="lbl">Clase</div>' + seg(CLASES, estado.clase, 'clase')
+    + '<div class="lbl">Condiciones</div>' + seg(CONDICIONES, estado.cond, 'cond') + '</div>'
+    + '<h3 class="ask">¿Qué hacemos con esta opción?</h3>'
+    + '<div class="actions">'
+    + '<button class="btn primary" data-quien="raquel"' + off + '><div><div class="t">Reservar a través de Raquel</div><div class="s">' + pie('Prepara el WhatsApp. No se envía solo.') + '</div></div><div class="chev">›</div></button>'
+    + '<button class="btn" data-quien="nuzha"' + off + '><div><div class="t">Reservar a través de Nuzha</div><div class="s">' + pie('Prepara el mensaje de Teams. No se envía solo.') + '</div></div><div class="chev">›</div></button>'
+    + '<button class="btn" data-guardar><div><div class="t">Solo guardar esta opción</div><div class="s">Sin pedir billetes.</div></div><div class="chev">›</div></button>'
+    + '</div>'
+    + (estado.guardado ? '<div class="note">Opción guardada.</div>' : '') + '</div>';
 }
 
 /* ---------- Pantalla 3 ---------- */
@@ -466,11 +543,13 @@ function mensaje() {
   const q = DESTINATARIOS[estado.quien];
   if (!c) return '';
   const fecha = fechaActiva();
-  const cuerpo = c.sentido === 'ida'
-    ? [`${etiquetaTramo()} · ${etiquetaFecha(fecha)}`, `Ceuta ${c.helity.sale} · Helity`, `Málaga · espera ${c.espera} min`, `Madrid ${c.avion.llega} · ${TRAMOS[c.vuelo].nombre}`]
-    : [`${etiquetaTramo()} · ${etiquetaFecha(fecha)}`, `Madrid ${c.avion.sale} · ${TRAMOS[c.vuelo].nombre}`, `Málaga · espera ${c.espera} min`, `Ceuta ${c.helity.llega} · Helity`];
-  return [`Hola ${q.nombre},`, '', '¿Me pides este billete, por favor?', '',
-    ...cuerpo, '',
+  const [p1, p2] = piernas(c);
+  const fila = (p) => p.de + ' ' + p.sale + ' → ' + p.a + ' ' + p.llega + ' · ' + TRAMOS[p.k].nombre + (p.num ? ' ' + p.num : '');
+  return ['Hola ' + q.nombre + ',', '', '¿Me pides este billete, por favor?', '',
+    etiquetaTramo() + ' · ' + etiquetaFecha(fecha),
+    fila(p1),
+    'Málaga · espera ' + c.espera + ' min (' + p1.llega + ' → ' + p2.sale + ')',
+    fila(p2), '',
     CLASES[estado.clase], CONDICIONES[estado.cond], '', 'Gracias'].join('\n');
 }
 function pantalla3() {
@@ -515,6 +594,8 @@ function guardarOpcion() {
     fecha: fechaActiva(),
     sale: c.sale,
     llega: c.llega,
+    helity: c.helity.nombre + ' ' + c.helity.sale + '-' + c.helity.llega,
+    avion: c.avion.cia + ' ' + (c.avion.vuelo ? c.avion.vuelo + ' ' : '') + c.avion.sale + '-' + c.avion.llega,
     plazas: c.plazas,
     espera: c.espera,
     vuelo: c.vuelo,
@@ -550,16 +631,17 @@ document.addEventListener('click', (e) => {
   else if ((x = el('[data-mes]'))) { moverMes(+x.dataset.mes); ir(1); }
   else if ((x = el('[data-viaje]'))) { cambiarViaje(x.dataset.viaje); }
   else if ((x = el('[data-tramo]'))) { estado.tramo = x.dataset.tramo; ir(1); }
+  else if ((x = el('[data-filtro]'))) { estado.filtro = x.dataset.filtro; estado.combo = 0; ir(1); }
   else if (el('[data-buscar]')) { if (!estado.buscando) buscar(); }
   else if ((x = el('[data-ir]'))) ir(+x.dataset.ir);
   else if ((x = el('[data-clase]'))) { estado.clase = +x.dataset.clase; ir(2); }
   else if ((x = el('[data-cond]'))) { estado.cond = +x.dataset.cond; ir(2); }
-  else if ((x = el('[data-quien]'))) { estado.quien = x.dataset.quien; ir(3); }
+  else if ((x = el('[data-quien]'))) { const cc = comboActual(); if (cc && !cc.completo) { estado.quien = x.dataset.quien; ir(3); } }
   else if (el('[data-guardar]')) guardarOpcion();
   else if (el('[data-copiar]')) copiar(mensaje());
 });
 document.addEventListener('keydown', (e) => {
-  const x = e.target.closest && e.target.closest('.pick, [data-fecha], [data-mes], [data-destino], [data-tramo], [data-buscar], [data-guardar]');
+  const x = e.target.closest && e.target.closest('.pick, [data-fecha], [data-mes], [data-destino], [data-tramo], [data-buscar], [data-guardar], [data-filtro]');
   if (x && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); x.click(); }
 });
 

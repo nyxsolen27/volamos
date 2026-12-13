@@ -45,7 +45,7 @@ button { font: inherit; color: inherit; border: 0; background: none; text-align:
   padding: 1.8rem 1.4rem 1.6rem 0.6rem;
   display: grid;
   grid-template-columns: 8.8rem minmax(0, 1fr);
-  grid-template-rows: auto 82rem;
+  grid-template-rows: auto 100.8rem;
   column-gap: 1rem;
 }
 .axis-fixed {
@@ -89,7 +89,7 @@ button { font: inherit; color: inherit; border: 0; background: none; text-align:
 .heads { padding-bottom: 1.2rem; }
 .colhead, .lane { scroll-snap-align: start; }
 .lane { overflow: hidden; }
-.plot { position: relative; height: 82rem; min-width: calc(100cqw - 8.8rem - 1rem); }
+.plot { position: relative; height: 100.8rem; min-width: calc(100cqw - 8.8rem - 1rem); }
 .chart-empty {
   position: absolute;
   inset: 0;
@@ -143,7 +143,7 @@ button { font: inherit; color: inherit; border: 0; background: none; text-align:
 .dot { width: 1.8rem; height: 1.8rem; border-radius: 50%; display: inline-block; margin-top: 0.6rem; }
 .dot.g { background: #2f9e62; } .dot.a { background: #d3922a; }
 .seats { font-size: 2rem; font-weight: 650; color: #0b6570; margin-top: 0.2rem; font-variation-settings: "opsz" 20; }
-.plot { height: 82rem; position: relative; }
+.plot { height: 100.8rem; position: relative; }
 .axis { position: sticky; left: 0; z-index: 3; background: #fff; }
 .tick { position: absolute; right: 0.8rem; transform: translateY(-50%); font-size: 2.4rem; font-weight: 650; color: #8a8175; font-variant-numeric: tabular-nums; font-variation-settings: "opsz" 24; }
 .lane { position: relative; background: #f4f1ea; border-radius: 2.2rem; }
@@ -350,3 +350,47 @@ button { font: inherit; color: inherit; border: 0; background: none; text-align:
   86% { transform: scaleY(0.08); }
   90% { transform: scaleY(1); }
 }
+
+/* Selector Disponibles / Todas */
+.s1 .filt { margin-top: 1.2rem; }
+.colhead.completo { opacity: 0.6; }
+.colhead.completo .dep, .colhead.completo .arr { color: #8a857c; }
+.dot.r { background: #a39d93; }
+.seats.full { color: #6e675e; font-weight: 750; }
+.lane.completo { filter: grayscale(1); opacity: 0.5; }
+
+/* Detalle con hora de salida y llegada de cada vuelo */
+.chips { margin-top: 1.8rem; display: flex; gap: 1.2rem; flex-wrap: wrap; }
+.chip { background: #fff; border: 0.2rem solid #e9e4da; border-radius: 99.9rem; padding: 0.9rem 2rem; font-size: 2.6rem; font-weight: 700; font-variation-settings: "opsz" 26; }
+.chip.off { background: #6e675e; border-color: #6e675e; color: #fff; }
+.alerta { margin-top: 2.2rem; background: #eceae4; border: 0.4rem solid #8a8175; border-radius: 2.8rem; padding: 2.4rem 2.8rem; font-size: 3.2rem; font-weight: 740; color: #2c2a26; line-height: 1.2; }
+.alerta small { display: block; margin-top: 0.8rem; font-size: 2.6rem; font-weight: 560; color: #5e584f; line-height: 1.35; }
+.tarjetas { margin-top: 2.4rem; display: flex; flex-direction: column; gap: 1.6rem; }
+.leg, .wait-block { display: flex; border-radius: 3.6rem; overflow: hidden; }
+.leg { background: #fff; border: 0.2rem solid #e9e4da; }
+.leg .rail, .wait-block .rail { width: 17rem; flex: 0 0 17rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.4rem; padding: 2rem 1.2rem; }
+.leg .rail { background: var(--c); }
+.leg .rail img { display: block; width: 84%; height: auto; max-height: 7rem; object-fit: contain; }
+.leg .rail .num { color: #fff; font-size: 2.6rem; font-weight: 800; letter-spacing: 0.05rem; }
+.leg .body, .wait-block .body { flex: 1; min-width: 0; padding: 2.4rem 2.6rem 2.6rem; }
+.leg .tag, .wait-block .tag { font-size: 2.2rem; font-weight: 750; letter-spacing: 0.14rem; text-transform: uppercase; color: #8a8175; font-variation-settings: "opsz" 22; }
+.leg .times { display: flex; align-items: flex-end; gap: 1.6rem; margin-top: 1.4rem; }
+.leg .times .lbl { font-size: 2.1rem; font-weight: 700; letter-spacing: 0.1rem; text-transform: uppercase; color: #8a8175; }
+.leg .times .t { font-size: 7.4rem; font-weight: 780; letter-spacing: -0.3rem; line-height: 1; font-variant-numeric: tabular-nums; font-variation-settings: "opsz" 32; }
+.leg .times .arrow { font-size: 4.4rem; color: #8a8175; padding-bottom: 5.4rem; }
+.leg .place { margin-top: 0.6rem; font-size: 2.8rem; font-weight: 700; }
+.leg .place span { color: #8a8175; font-weight: 650; }
+.leg .meta { margin-top: 1.6rem; font-size: 2.6rem; font-weight: 580; color: #4e4942; }
+.wait-block { background: #fbf6e6; border: 0.4rem solid #f0e2b8; }
+.wait-block.justo { background: #fff7e6; border-color: #e0a21a; }
+.wait-block .rail { background: #efd27a; color: #5c4810; font-size: 3.6rem; font-weight: 800; }
+.wait-block .rail.striped { background-color: #efc15f; background-image: repeating-linear-gradient(-45deg, transparent, transparent 1rem, rgba(255,255,255,.4) 1rem, rgba(255,255,255,.4) 2rem); }
+.wait-block .body { padding: 2.2rem 2.6rem; }
+.wait-block .tag { color: #8a6a1a; }
+.wait-block .big { margin-top: 0.4rem; font-size: 5rem; font-weight: 760; letter-spacing: -0.1rem; line-height: 1.1; font-variation-settings: "opsz" 32; }
+.wait-block .rango { margin-top: 0.4rem; font-size: 2.7rem; font-weight: 600; color: #4e4942; }
+.wait-block .aviso { margin-top: 1.4rem; }
+.wait-block .aviso p { margin-top: 1rem; font-size: 2.6rem; font-weight: 560; color: #7a5a12; line-height: 1.35; }
+.s2 .fare .lbl { margin-top: 1.8rem; }
+.btn:disabled { background: #e7e2d8; color: #9a948a; cursor: not-allowed; opacity: 1; }
+.btn:disabled .s, .btn:disabled .chev { color: #9a948a; }
