@@ -1,10 +1,13 @@
-const CACHE = 'volamos-v12';
+const CACHE = 'volamos-v13';
 const FILES = [
   './',
   './index.html',
   './styles.css',
   './app.js',
   './manifest.webmanifest',
+  './apple-touch-icon.png',
+  './icon-192.png',
+  './icon-512.png',
   './fonts/Inter.woff',
   './logos/helity-white.png',
   './logos/iberia-white.png',
